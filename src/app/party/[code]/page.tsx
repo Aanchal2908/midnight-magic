@@ -10,6 +10,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
+import { getGiftTheme, getPartyTheme } from "@/lib/themes";
 import "./party.css";
 
 interface Party {
@@ -113,13 +114,6 @@ function getValue(item: PartyItem, ...keys: string[]) {
   return "";
 }
 
-function formatTheme(theme: string) {
-  return theme
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
-
 function Countdown({
   unlockAt,
   now,
@@ -167,6 +161,7 @@ function GuestEntry({
   code: string;
   now: number;
 }) {
+  const partyTheme = getPartyTheme(party.theme);
   const storageKey = `midnight-guest-${party.party_code}`;
   const [session, setSession] = useState<GuestSession | null>(null);
   const [sessionLoaded, setSessionLoaded] = useState(false);
@@ -177,6 +172,7 @@ function GuestEntry({
   const [activeTab, setActiveTab] = useState<"gift" | "letter">("gift");
   const [recipientName, setRecipientName] = useState("");
   const [giftType, setGiftType] = useState("golden-box");
+  const giftTheme = getGiftTheme(giftType);
   const [giftMessage, setGiftMessage] = useState("");
   const [giftPending, setGiftPending] = useState(false);
   const [giftError, setGiftError] = useState("");
@@ -314,7 +310,7 @@ function GuestEntry({
   }
 
   return (
-    <main className="party-page">
+    <main className="party-page" style={partyTheme.style}>
       <header className="navbar party-navbar">
         <Link className="logo" href="/">
           <span aria-hidden="true">✦</span> MIDNIGHT MAGIC
@@ -323,7 +319,10 @@ function GuestEntry({
       </header>
       <section className="guest-entry">
         <div className="guest-entry-content">
-          <span className="party-kicker">YOU’RE INVITED</span>
+          <div className="guest-entry-vibe">
+            <span className="party-kicker">YOU’RE INVITED</span>
+            <span className="theme-badge guest-theme-badge">{partyTheme.label}</span>
+          </div>
           <h1>
             {party.party_name}
             <span className="guest-title-accent"> awaits.</span>
@@ -414,6 +413,13 @@ function GuestEntry({
                         <option value="surprise-box">Surprise Box</option>
                       </select>
                     </label>
+                    <div className="gift-preview-card" style={giftTheme.style} aria-hidden="true">
+                      <span className="gift-box-icon" />
+                      <span className="gift-preview-copy">
+                        <span>SEALED GIFT</span>
+                        <strong>{giftTheme.label}</strong>
+                      </span>
+                    </div>
                     <label className="guest-field">
                       A little note <span>Optional</span>
                       <textarea
@@ -441,6 +447,18 @@ function GuestEntry({
                   </form>
                 ) : (
                   <form className="guest-form" onSubmit={sendLetter}>
+                    <div
+                      className={`letter-envelope-card${letterConfirmation ? " is-sent" : ""}`}
+                      aria-hidden="true"
+                    >
+                      <span className="letter-envelope">
+                        <span className="letter-wax-seal">✦</span>
+                      </span>
+                      <span className="letter-preview-copy">
+                        <span>SEALED WITH A NOTE</span>
+                        <strong>For someone special</strong>
+                      </span>
+                    </div>
                     <label className="guest-field">
                       Recipient name
                       <input
@@ -668,6 +686,8 @@ function PartyDashboard({ code, host }: { code: string; host: string | null }) {
     window.open(shareUrl, "_blank", "noopener,noreferrer");
   }
 
+  const partyTheme = getPartyTheme(party.theme);
+
   if (!isHost) {
     return <GuestEntry party={party} code={code} now={now} />;
   }
@@ -693,7 +713,7 @@ function PartyDashboard({ code, host }: { code: string; host: string | null }) {
   const isUnlocked = data.isUnlocked === true;
 
   return (
-    <main className="party-page">
+    <main className="party-page" style={partyTheme.style}>
       <header className="navbar party-navbar">
         <Link className="logo" href="/">
           <span aria-hidden="true">✦</span> MIDNIGHT MAGIC
@@ -708,7 +728,7 @@ function PartyDashboard({ code, host }: { code: string; host: string | null }) {
             <h1>{party.party_name}</h1>
             {party.description && <p className="party-description">{party.description}</p>}
           </div>
-          <span className="theme-badge">{formatTheme(party.theme)}</span>
+          <span className="theme-badge">{partyTheme.label}</span>
         </section>
 
         <section className="party-details-strip" aria-label="Party details">
@@ -722,7 +742,7 @@ function PartyDashboard({ code, host }: { code: string; host: string | null }) {
           </div>
           <div>
             <span>THEME</span>
-            <strong>{formatTheme(party.theme)}</strong>
+            <strong>{partyTheme.label}</strong>
           </div>
         </section>
 
@@ -840,6 +860,9 @@ function PartyDashboard({ code, host }: { code: string; host: string | null }) {
                 {selectedSection.items.map((item, index) => {
                   const key =
                     getValue(item, "id") || `${activeSection}-${index}`;
+                  const giftType =
+                    activeSection === "gifts" ? getValue(item, "gift_type") : "";
+                  const giftTheme = getGiftTheme(giftType);
                   const sender = getValue(item, "sender_name", "sender");
                   const recipient = getValue(item, "recipient_name", "recipient");
                   const guestName = getValue(
@@ -862,9 +885,22 @@ function PartyDashboard({ code, host }: { code: string; host: string | null }) {
                         : "";
 
                   return (
-                    <li className="party-item" key={key}>
-                      <div className="party-item-mark" aria-hidden="true">
-                        {activeSection === "guests" ? "G" : activeSection === "gifts" ? "✦" : "✧"}
+                    <li
+                      className={`party-item${activeSection === "gifts" ? " party-item-gift" : activeSection === "letters" ? " party-item-letter" : ""}`}
+                      key={key}
+                      style={activeSection === "gifts" ? giftTheme.style : undefined}
+                    >
+                      <div
+                        className={`party-item-mark${activeSection === "gifts" ? " gift-item-mark" : ""}`}
+                        aria-hidden="true"
+                      >
+                        {activeSection === "guests" ? (
+                          "G"
+                        ) : activeSection === "gifts" ? (
+                          <span className="gift-box-icon" />
+                        ) : (
+                          <span className="letter-wax-mark">✦</span>
+                        )}
                       </div>
                       <div className="party-item-content">
                         <strong>{title}</strong>

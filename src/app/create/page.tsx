@@ -3,12 +3,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { getPartyTheme } from "@/lib/themes";
 
 const themes = [
-  { id: "golden-night", name: "Golden Night", color: "#c9a45e", emoji: "✨" },
-  { id: "midnight-blue", name: "Midnight Blue", color: "#496aaf", emoji: "🌌" },
-  { id: "rose-gold", name: "Rose Gold", color: "#c88785", emoji: "🌹" },
-  { id: "disco-night", name: "Disco Night", color: "#a88ad9", emoji: "🪩" },
+  { id: "golden-night", name: "Golden Night", emoji: "✨" },
+  { id: "midnight-blue", name: "Midnight Blue", emoji: "🌌" },
+  { id: "rose-gold", name: "Rose Gold", emoji: "🌹" },
+  { id: "disco-night", name: "Disco Night", emoji: "🪩" },
 ];
 
 export default function CreateParty() {
@@ -164,7 +165,7 @@ export default function CreateParty() {
                   theme === item.id ? "selected" : ""
                 }`}
                 style={{
-                  "--theme-color": item.color,
+                  "--theme-color": getPartyTheme(item.id).accent,
                 } as React.CSSProperties}
               >
                 <span>{item.emoji}</span>
