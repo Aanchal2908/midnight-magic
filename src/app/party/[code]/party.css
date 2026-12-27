@@ -970,6 +970,14 @@
   --party-accent-border: rgba(201, 164, 94, 0.34);
   --party-glow: rgba(91, 61, 29, 0.52);
   --party-button-gradient: linear-gradient(120deg, #f0d28f, #c9a45e);
+  --party-card-hover: var(--party-accent-tint);
+  --party-paper-tint: var(--party-accent-tint);
+  --party-seal-gradient: radial-gradient(circle at 35% 30%, var(--party-accent-light), var(--party-accent));
+  --gift-accent: var(--party-accent);
+  --gift-tint: var(--party-accent-tint);
+  --gift-border: var(--party-accent-border);
+  --gift-glow: var(--party-glow);
+  --gift-box-gradient: linear-gradient(145deg, var(--party-accent-tint), #100e0b);
   min-height: 100vh;
   background:
     radial-gradient(ellipse at 50% -18%, var(--party-glow) 0, #15110c 36%, #090907 72%);
@@ -982,6 +990,10 @@
 .guest-coming-mark,
 .guest-sealed-note span {
   color: var(--party-accent-light);
+}
+
+.party-page .logo span {
+  color: var(--party-accent);
 }
 
 .party-nav-label,
@@ -1062,22 +1074,6 @@
   border-color: var(--party-accent-border);
   background: var(--party-accent-tint);
   color: var(--party-accent-light);
-}
-
-.party-item-gift {
-  border-bottom-color: var(--gift-border);
-  border-left: 1px solid var(--gift-border);
-  background: linear-gradient(100deg, var(--gift-tint), transparent 52%);
-}
-
-.party-item-letter {
-  border-left: 1px solid var(--party-accent-border);
-  background: linear-gradient(100deg, var(--party-accent-tint), transparent 52%);
-}
-
-.party-item-gift .party-item-mark {
-  border-color: var(--gift-border);
-  background: var(--gift-tint);
 }
 
 .guest-entry {
@@ -1167,8 +1163,9 @@
   height: 27px;
   flex: 0 0 34px;
   border: 1px solid var(--gift-accent);
-  background: linear-gradient(145deg, var(--gift-tint), #100e0b);
-  box-shadow: 0 0 16px var(--gift-tint);
+  border-radius: 4px 4px 6px 6px;
+  background: var(--gift-box-gradient);
+  box-shadow: 0 0 16px var(--gift-glow);
 }
 
 .gift-box-icon::before {
@@ -1192,21 +1189,47 @@
   content: "";
 }
 
-.gift-item-mark .gift-box-icon {
-  width: 22px;
-  height: 18px;
-  flex-basis: 22px;
-  box-shadow: none;
+.gift-preview-bow {
+  position: absolute;
+  z-index: 1;
+  top: -15px;
+  left: 50%;
+  width: 21px;
+  height: 11px;
+  transform: translateX(-50%);
 }
 
-.gift-item-mark .gift-box-icon::before {
-  top: -5px;
+.gift-preview-bow::before,
+.gift-preview-bow::after {
+  position: absolute;
+  top: 1px;
+  width: 10px;
+  height: 7px;
+  border: 1px solid var(--gift-accent);
+  border-radius: 70% 70% 35% 70%;
+  background: var(--gift-tint);
+  content: "";
+}
+
+.gift-preview-bow::before {
+  left: 0;
+  transform: rotate(25deg);
+}
+
+.gift-preview-bow::after {
+  right: 0;
+  transform: rotate(65deg) scaleX(-1);
+}
+
+.gift-preview-bow i {
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  left: 9px;
+  width: 4px;
   height: 4px;
-}
-
-.gift-item-mark .gift-box-icon::after {
-  left: calc(50% - 1px);
-  width: 2px;
+  border-radius: 50%;
+  background: var(--gift-accent);
 }
 
 .letter-envelope-card {
@@ -1300,6 +1323,471 @@
 
 @media (prefers-reduced-motion: reduce) {
   .letter-envelope-card.is-sent::after {
+    animation: none;
+  }
+}
+
+.party-reveal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 16px;
+  padding: 18px 0 4px;
+}
+
+.gift-reveal-card,
+.letter-reveal-card {
+  position: relative;
+  min-width: 0;
+  min-height: 270px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 17px;
+  overflow: hidden;
+  padding: 16px;
+  border: 1px solid var(--gift-border);
+  border-radius: 10px;
+  background: linear-gradient(150deg, var(--gift-tint), #100e0b 78%);
+  color: #f1e9db;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.letter-reveal-card {
+  border-color: var(--party-accent-border);
+  background: linear-gradient(150deg, var(--party-paper-tint), #100e0b 78%);
+}
+
+.gift-reveal-card:not(:disabled):hover,
+.letter-reveal-card:not(:disabled):hover {
+  transform: translateY(-4px);
+  border-color: var(--gift-accent);
+  box-shadow: 0 14px 34px var(--gift-glow);
+}
+
+.letter-reveal-card:not(:disabled):hover {
+  border-color: var(--party-accent);
+  box-shadow: 0 14px 34px var(--party-glow);
+}
+
+.gift-reveal-card:focus-visible,
+.letter-reveal-card:focus-visible {
+  outline: 2px solid var(--party-accent-light);
+  outline-offset: 3px;
+}
+
+.gift-reveal-card:disabled,
+.letter-reveal-card:disabled {
+  cursor: default;
+}
+
+.gift-card-illustration,
+.envelope-card-illustration {
+  position: relative;
+  width: 100%;
+  height: 132px;
+  flex: 0 0 132px;
+  display: block;
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+.gift-card-illustration {
+  background: radial-gradient(ellipse at 50% 58%, var(--gift-glow), transparent 72%);
+}
+
+.gift-card-body {
+  position: absolute;
+  z-index: 1;
+  bottom: 16px;
+  left: 50%;
+  width: 82px;
+  height: 53px;
+  overflow: hidden;
+  transform: translateX(-50%);
+  border: 1px solid var(--gift-accent);
+  border-radius: 5px 5px 8px 8px;
+  background: var(--gift-box-gradient);
+  box-shadow: 0 0 20px var(--gift-glow);
+}
+
+.gift-card-lid {
+  position: absolute;
+  z-index: 2;
+  bottom: 65px;
+  left: 50%;
+  width: 96px;
+  height: 17px;
+  transform: translateX(-50%);
+  border: 1px solid var(--gift-accent);
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--gift-tint), #17130e);
+}
+
+.gift-card-lid::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 5px);
+  width: 10px;
+  background: var(--gift-accent);
+  content: "";
+}
+
+.gift-card-cross {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 5px), var(--gift-accent) calc(50% - 5px), var(--gift-accent) calc(50% + 5px), transparent calc(50% + 5px)),
+    linear-gradient(0deg, transparent calc(50% - 4px), var(--gift-accent) calc(50% - 4px), var(--gift-accent) calc(50% + 4px), transparent calc(50% + 4px));
+}
+
+.gift-card-bow {
+  position: absolute;
+  z-index: 3;
+  top: 28px;
+  left: 50%;
+  width: 42px;
+  height: 23px;
+  transform: translateX(-50%);
+}
+
+.gift-card-bow::before,
+.gift-card-bow::after {
+  position: absolute;
+  top: 2px;
+  width: 20px;
+  height: 14px;
+  border: 1px solid var(--gift-accent);
+  border-radius: 70% 70% 35% 70%;
+  background: linear-gradient(145deg, var(--gift-accent), var(--gift-tint));
+  content: "";
+}
+
+.gift-card-bow::before {
+  left: 0;
+  transform: rotate(25deg);
+}
+
+.gift-card-bow::after {
+  right: 0;
+  transform: rotate(65deg) scaleX(-1);
+}
+
+.gift-card-bow i {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  left: 18px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--gift-accent);
+  border-radius: 50%;
+  background: var(--gift-accent);
+}
+
+.envelope-card-illustration {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 55%, var(--party-glow), transparent 75%);
+}
+
+.envelope-card-flap {
+  position: relative;
+  width: 112px;
+  height: 72px;
+  border: 1px solid var(--party-accent-border);
+  border-radius: 6px;
+  background:
+    linear-gradient(145deg, transparent 49%, var(--party-accent-border) 50%, transparent 51%),
+    linear-gradient(215deg, transparent 49%, var(--party-accent-border) 50%, transparent 51%),
+    var(--party-paper-tint);
+  box-shadow: 0 8px 22px var(--party-glow);
+}
+
+.envelope-card-flap::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 40px;
+  border-bottom: 1px solid var(--party-accent-border);
+  background: var(--party-paper-tint);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  content: "";
+}
+
+.envelope-card-wax {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% + 6px);
+  left: 50%;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--party-accent-light);
+  border-radius: 50%;
+  background: var(--party-seal-gradient);
+  box-shadow: 0 0 20px var(--party-glow);
+  color: #211411;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+}
+
+.sealed-card-lock {
+  position: absolute;
+  z-index: 4;
+  top: 9px;
+  right: 9px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gift-border);
+  border-radius: 50%;
+  background: #090907d9;
+  color: var(--gift-accent);
+}
+
+.sealed-card-lock svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.reveal-card-details {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.reveal-card-tag {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 5px 8px;
+  overflow: hidden;
+  border: 1px solid var(--gift-border);
+  border-radius: 999px;
+  background: var(--gift-tint);
+  color: var(--gift-accent);
+  font-size: 8px;
+  letter-spacing: 1px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.letter-reveal-card .reveal-card-tag {
+  border-color: var(--party-accent-border);
+  background: var(--party-paper-tint);
+  color: var(--party-accent-light);
+}
+
+.reveal-card-details > strong {
+  overflow-wrap: anywhere;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.reveal-card-meta {
+  color: #aaa49a;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.letter-reveal-card::after {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 28%, #ffffff20 50%, transparent 72%);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-120%);
+}
+
+.letter-reveal-card:not(:disabled):hover::after {
+  animation: envelope-card-shimmer 900ms ease-out 1;
+}
+
+@keyframes envelope-card-shimmer {
+  0% {
+    opacity: 0;
+    transform: translateX(-120%);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(120%);
+  }
+}
+
+.party-reveal-dialog {
+  width: min(540px, calc(100% - 28px));
+  max-width: 540px;
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--party-accent-border);
+  border-radius: 12px;
+  background: #100e0b;
+  color: #f1e9db;
+  box-shadow: 0 24px 90px #000b;
+}
+
+.party-reveal-dialog::backdrop {
+  background: #050504cc;
+  backdrop-filter: blur(8px);
+}
+
+.party-reveal-content {
+  position: relative;
+  padding: 32px;
+  border: 1px solid var(--gift-border);
+  background:
+    radial-gradient(ellipse at 50% 0, var(--gift-tint), transparent 55%),
+    #100e0b;
+  text-align: center;
+}
+
+.party-reveal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #ffffff30;
+  border-radius: 50%;
+  background: #0b0a08;
+  color: #f1e9db;
+  cursor: pointer;
+  font-size: 22px;
+}
+
+.party-reveal-close:focus-visible {
+  outline: 2px solid var(--party-accent-light);
+  outline-offset: 3px;
+}
+
+.party-reveal-kicker {
+  display: block;
+  padding: 0 38px;
+  color: var(--party-accent-light);
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.party-reveal-art {
+  width: min(260px, 100%);
+  margin: 22px auto 16px;
+}
+
+.party-reveal-art .gift-card-illustration,
+.party-reveal-art .envelope-card-illustration {
+  height: 172px;
+}
+
+.party-reveal-art .gift-card-body {
+  bottom: 22px;
+  width: 98px;
+  height: 66px;
+}
+
+.party-reveal-art .gift-card-lid {
+  bottom: 82px;
+  width: 114px;
+  height: 20px;
+}
+
+.party-reveal-art .gift-card-bow {
+  top: 36px;
+  transform: translateX(-50%) scale(1.12);
+}
+
+.party-reveal-art .envelope-card-flap {
+  width: 152px;
+  height: 98px;
+}
+
+.party-reveal-art .envelope-card-flap::before {
+  height: 55px;
+}
+
+.party-reveal-art .envelope-card-wax {
+  top: calc(50% + 10px);
+  width: 38px;
+  height: 38px;
+}
+
+.party-reveal-badge {
+  margin-bottom: 0;
+}
+
+.party-reveal-content h2 {
+  margin: 16px 0 0;
+  color: #f5eee2;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(25px, 5vw, 34px);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.party-reveal-meta {
+  margin: 10px 0 0;
+  color: #aaa49a;
+  font-size: 12px;
+}
+
+.party-reveal-message {
+  margin: 22px 0 0;
+  padding: 18px;
+  border: 1px solid var(--party-accent-border);
+  background: var(--party-paper-tint);
+  color: #f1e9db;
+  font-size: 14px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 500px) {
+  .party-reveal-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gift-reveal-card,
+  .letter-reveal-card {
+    min-height: 250px;
+  }
+
+  .party-reveal-content {
+    padding: 26px 18px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gift-reveal-card,
+  .letter-reveal-card {
+    transition: none;
+  }
+
+  .gift-reveal-card:not(:disabled):hover,
+  .letter-reveal-card:not(:disabled):hover {
+    transform: none;
+  }
+
+  .letter-reveal-card:not(:disabled):hover::after {
     animation: none;
   }
 }

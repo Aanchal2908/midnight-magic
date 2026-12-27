@@ -7,12 +7,17 @@ type PartyThemeStyle = CSSProperties & {
   "--party-accent-border": string;
   "--party-glow": string;
   "--party-button-gradient": string;
+  "--party-card-hover": string;
+  "--party-paper-tint": string;
+  "--party-seal-gradient": string;
 };
 
 type GiftThemeStyle = CSSProperties & {
   "--gift-accent": string;
   "--gift-tint": string;
   "--gift-border": string;
+  "--gift-glow": string;
+  "--gift-box-gradient": string;
 };
 
 interface PartyTheme {
@@ -45,6 +50,9 @@ function definePartyTheme(
       "--party-accent-border": accentBorder,
       "--party-glow": glow,
       "--party-button-gradient": buttonGradient,
+      "--party-card-hover": accentTint,
+      "--party-paper-tint": accentTint,
+      "--party-seal-gradient": `radial-gradient(circle at 35% 30%, ${accentLight}, ${accent})`,
     },
   };
 }
@@ -61,6 +69,8 @@ function defineGiftTheme(
       "--gift-accent": accent,
       "--gift-tint": tint,
       "--gift-border": border,
+      "--gift-glow": tint,
+      "--gift-box-gradient": `linear-gradient(145deg, ${tint}, #100e0b)`,
     },
   };
 }

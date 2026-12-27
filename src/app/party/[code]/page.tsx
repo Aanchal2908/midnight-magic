@@ -39,6 +39,7 @@ interface PartyResponse {
 }
 
 type Section = "guests" | "gifts" | "letters";
+type RevealState = { kind: "gift" | "letter"; item: PartyItem };
 
 interface GuestSession {
   guestId: string;
@@ -149,6 +150,108 @@ function Countdown({
         </div>
       ))}
     </div>
+  );
+}
+
+function LockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="5" y="10" width="14" height="11" rx="2" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+    </svg>
+  );
+}
+
+function GiftBoxIllustration({ locked }: { locked: boolean }) {
+  return (
+    <span className="gift-card-illustration" aria-hidden="true">
+      <span className="gift-card-bow"><i /></span>
+      <span className="gift-card-lid" />
+      <span className="gift-card-body"><span className="gift-card-cross" /></span>
+      {locked && <span className="sealed-card-lock"><LockIcon /></span>}
+    </span>
+  );
+}
+
+function EnvelopeIllustration({ locked }: { locked: boolean }) {
+  return (
+    <span className="envelope-card-illustration" aria-hidden="true">
+      <span className="envelope-card-flap" />
+      <span className="envelope-card-wax">✦</span>
+      {locked && <span className="sealed-card-lock"><LockIcon /></span>}
+    </span>
+  );
+}
+
+function GiftCard({
+  item,
+  unlocked,
+  onOpen,
+}: {
+  item: PartyItem;
+  unlocked: boolean;
+  onOpen: () => void;
+}) {
+  const giftType = unlocked ? getValue(item, "gift_type") : "";
+  const giftTheme = getGiftTheme(giftType);
+  const sender = getValue(item, "sender_name", "sender") || "A guest";
+  const recipient = getValue(item, "recipient_name", "recipient");
+  const title = unlocked
+    ? getValue(item, "gift_name", "title") || "A thoughtful gift"
+    : "A gift for midnight";
+
+  return (
+    <button
+      className="gift-reveal-card"
+      type="button"
+      disabled={!unlocked}
+      onClick={onOpen}
+      style={unlocked ? giftTheme.style : undefined}
+      aria-label={`${unlocked ? "Open" : "Locked"} gift from ${sender}${recipient ? ` for ${recipient}` : ""}`}
+    >
+      <GiftBoxIllustration locked={!unlocked} />
+      <span className="reveal-card-details">
+        <span className="reveal-card-tag">{unlocked ? giftTheme.label : "Sealed gift"}</span>
+        <strong>{title}</strong>
+        <span className="reveal-card-meta">
+          From {sender}{recipient ? ` · To ${recipient}` : ""}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function LetterCard({
+  item,
+  unlocked,
+  themeLabel,
+  onOpen,
+}: {
+  item: PartyItem;
+  unlocked: boolean;
+  themeLabel: string;
+  onOpen: () => void;
+}) {
+  const sender = getValue(item, "sender_name", "sender") || "A guest";
+  const recipient = getValue(item, "recipient_name", "recipient");
+
+  return (
+    <button
+      className="letter-reveal-card"
+      type="button"
+      disabled={!unlocked}
+      onClick={onOpen}
+      aria-label={`${unlocked ? "Open" : "Locked"} letter from ${sender}${recipient ? ` for ${recipient}` : ""}`}
+    >
+      <EnvelopeIllustration locked={!unlocked} />
+      <span className="reveal-card-details">
+        <span className="reveal-card-tag">{unlocked ? themeLabel : "Sealed letter"}</span>
+        <strong>{unlocked ? `A letter${recipient ? ` for ${recipient}` : ""}` : "A letter for midnight"}</strong>
+        <span className="reveal-card-meta">
+          From {sender}{recipient ? ` · To ${recipient}` : ""}
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -414,7 +517,9 @@ function GuestEntry({
                       </select>
                     </label>
                     <div className="gift-preview-card" style={giftTheme.style} aria-hidden="true">
-                      <span className="gift-box-icon" />
+                      <span className="gift-box-icon">
+                        <span className="gift-preview-bow"><i /></span>
+                      </span>
                       <span className="gift-preview-copy">
                         <span>SEALED GIFT</span>
                         <strong>{giftTheme.label}</strong>
@@ -560,9 +665,11 @@ function PartyDashboard({ code, host }: { code: string; host: string | null }) {
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [activeSection, setActiveSection] = useState<Section>("guests");
+  const [selectedReveal, setSelectedReveal] = useState<RevealState | null>(null);
   const [shareNotice, setShareNotice] = useState("");
   const [shareError, setShareError] = useState("");
   const unlockRefreshStarted = useRef(false);
+  const revealDialog = useRef<HTMLDialogElement>(null);
 
   const loadParty = useCallback(
     async (signal?: AbortSignal) => {
@@ -631,6 +738,13 @@ function PartyDashboard({ code, host }: { code: string; host: string | null }) {
     unlockRefreshStarted.current = true;
     void loadParty();
   }, [data, loadParty, now]);
+
+  useEffect(() => {
+    const dialog = revealDialog.current;
+    if (selectedReveal && dialog && !dialog.open) {
+      dialog.showModal();
+    }
+  }, [selectedReveal]);
 
   async function copyToClipboard(value: string, successMessage: string) {
     setShareNotice("");
@@ -711,6 +825,25 @@ function PartyDashboard({ code, host }: { code: string; host: string | null }) {
   };
   const selectedSection = sections[activeSection];
   const isUnlocked = data.isUnlocked === true;
+  const revealItem = selectedReveal?.item;
+  const revealIsGift = selectedReveal?.kind === "gift";
+  const revealGiftTheme = getGiftTheme(
+    revealItem ? getValue(revealItem, "gift_type") : ""
+  );
+  const revealSender = revealItem
+    ? getValue(revealItem, "sender_name", "sender") || "A guest"
+    : "";
+  const revealRecipient = revealItem
+    ? getValue(revealItem, "recipient_name", "recipient")
+    : "";
+  const revealTitle = revealItem
+    ? revealIsGift
+      ? getValue(revealItem, "gift_name", "title") || "A thoughtful gift"
+      : `A letter${revealRecipient ? ` for ${revealRecipient}` : ""}`
+    : "";
+  const revealMessage = revealItem
+    ? getValue(revealItem, revealIsGift ? "gift_message" : "message")
+    : "";
 
   return (
     <main className="party-page" style={partyTheme.style}>
@@ -855,77 +988,109 @@ function PartyDashboard({ code, host }: { code: string; host: string | null }) {
                 <span aria-hidden="true">✧</span>
                 <p>No {selectedSection.label.toLowerCase()} yet.</p>
               </div>
-            ) : (
+            ) : activeSection === "guests" ? (
               <ul className="party-item-list">
                 {selectedSection.items.map((item, index) => {
                   const key =
                     getValue(item, "id") || `${activeSection}-${index}`;
-                  const giftType =
-                    activeSection === "gifts" ? getValue(item, "gift_type") : "";
-                  const giftTheme = getGiftTheme(giftType);
-                  const sender = getValue(item, "sender_name", "sender");
-                  const recipient = getValue(item, "recipient_name", "recipient");
                   const guestName = getValue(
                     item,
                     "guest_name",
                     "name",
                     "sender_name"
                   );
-                  const title =
-                    activeSection === "guests"
-                      ? guestName || `Guest ${index + 1}`
-                      : activeSection === "gifts"
-                        ? getValue(item, "gift_name", "title") || "A thoughtful gift"
-                        : "A letter";
-                  const message =
-                    activeSection === "gifts"
-                      ? getValue(item, "gift_message")
-                      : activeSection === "letters"
-                        ? getValue(item, "message")
-                        : "";
 
                   return (
-                    <li
-                      className={`party-item${activeSection === "gifts" ? " party-item-gift" : activeSection === "letters" ? " party-item-letter" : ""}`}
-                      key={key}
-                      style={activeSection === "gifts" ? giftTheme.style : undefined}
-                    >
-                      <div
-                        className={`party-item-mark${activeSection === "gifts" ? " gift-item-mark" : ""}`}
-                        aria-hidden="true"
-                      >
-                        {activeSection === "guests" ? (
-                          "G"
-                        ) : activeSection === "gifts" ? (
-                          <span className="gift-box-icon" />
-                        ) : (
-                          <span className="letter-wax-mark">✦</span>
-                        )}
-                      </div>
+                    <li className="party-item" key={key}>
+                      <div className="party-item-mark" aria-hidden="true">G</div>
                       <div className="party-item-content">
-                        <strong>{title}</strong>
-                        {activeSection !== "guests" && (
-                          <span className="party-item-meta">
-                            {sender ? `From ${sender}` : "From a guest"}
-                            {recipient ? ` · To ${recipient}` : ""}
-                          </span>
-                        )}
-                        {isUnlocked && message && (
-                          <p className="party-item-message">{message}</p>
-                        )}
+                        <strong>{guestName || `Guest ${index + 1}`}</strong>
                       </div>
-                      {!isUnlocked && activeSection !== "guests" && (
-                        <span className="locked-badge item-lock">Locked until midnight</span>
-                      )}
                     </li>
                   );
                 })}
               </ul>
+            ) : (
+              <div className="party-reveal-grid">
+                {selectedSection.items.map((item, index) => {
+                  const key = getValue(item, "id") || `${activeSection}-${index}`;
+                  const openReveal = () =>
+                    setSelectedReveal({
+                      kind: activeSection === "gifts" ? "gift" : "letter",
+                      item,
+                    });
+
+                  return activeSection === "gifts" ? (
+                    <GiftCard
+                      item={item}
+                      key={key}
+                      onOpen={openReveal}
+                      unlocked={isUnlocked}
+                    />
+                  ) : (
+                    <LetterCard
+                      item={item}
+                      key={key}
+                      onOpen={openReveal}
+                      themeLabel={partyTheme.label}
+                      unlocked={isUnlocked}
+                    />
+                  );
+                })}
+              </div>
             )}
           </div>
         </section>
         <footer className="party-footer">MADE FOR MOMENTS THAT MATTER <span aria-hidden="true">✦</span></footer>
       </div>
+      {selectedReveal && (
+        <dialog
+          className="party-reveal-dialog"
+          ref={revealDialog}
+          aria-labelledby="party-reveal-title"
+          aria-describedby="party-reveal-message"
+          onClose={() => setSelectedReveal(null)}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              event.currentTarget.close();
+            }
+          }}
+        >
+          <article
+            className="party-reveal-content"
+            style={revealIsGift ? revealGiftTheme.style : undefined}
+          >
+            <button
+              className="party-reveal-close"
+              type="button"
+              aria-label="Close reveal"
+              onClick={() => revealDialog.current?.close()}
+            >
+              ×
+            </button>
+            <span className="party-reveal-kicker">
+              {revealIsGift ? "A GIFT FROM THE HEART" : "A LETTER FROM THE HEART"}
+            </span>
+            <div className="party-reveal-art" aria-hidden="true">
+              {revealIsGift ? (
+                <GiftBoxIllustration locked={false} />
+              ) : (
+                <EnvelopeIllustration locked={false} />
+              )}
+            </div>
+            <span className="theme-badge party-reveal-badge">
+              {revealIsGift ? revealGiftTheme.label : partyTheme.label}
+            </span>
+            <h2 id="party-reveal-title">{revealTitle}</h2>
+            <p className="party-reveal-meta">
+              From {revealSender}{revealRecipient ? ` · To ${revealRecipient}` : ""}
+            </p>
+            <p className="party-reveal-message" id="party-reveal-message">
+              {revealMessage || "No note was included with this surprise."}
+            </p>
+          </article>
+        </dialog>
+      )}
     </main>
   );
 }
