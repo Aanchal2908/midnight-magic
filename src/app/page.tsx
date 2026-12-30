@@ -5,6 +5,24 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+interface HostedParty {
+  code: string;
+  hostToken: string;
+}
+
+function isHostedParty(value: unknown): value is HostedParty {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "code" in value &&
+    typeof value.code === "string" &&
+    value.code.trim().length > 0 &&
+    "hostToken" in value &&
+    typeof value.hostToken === "string" &&
+    value.hostToken.length > 0
+  );
+}
+
 export default function Home() {
   const router = useRouter();
   const [timeLeft, setTimeLeft] = useState({
@@ -16,6 +34,53 @@ export default function Home() {
 
   const [partyCode, setPartyCode] = useState("");
   const [partyCodeError, setPartyCodeError] = useState("");
+  const [hostedParty, setHostedParty] = useState<HostedParty | null>(null);
+  const [hostLoginOpen, setHostLoginOpen] = useState(false);
+  const [hostLoginCode, setHostLoginCode] = useState("");
+  const [hostLoginToken, setHostLoginToken] = useState("");
+  const [hostLoginError, setHostLoginError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    function readHostedParty() {
+      try {
+        const storedParty = window.localStorage.getItem(
+          "mm_last_hosted_party"
+        );
+        if (!storedParty) {
+          setHostedParty(null);
+          return;
+        }
+
+        const parsed: unknown = JSON.parse(storedParty);
+        if (!isHostedParty(parsed)) {
+          setHostedParty(null);
+          return;
+        }
+
+        setHostedParty({
+          code: parsed.code.trim().toUpperCase(),
+          hostToken: parsed.hostToken,
+        });
+      } catch (error) {
+        console.error("Unable to read the last hosted party:", error);
+        setHostedParty(null);
+      }
+    }
+
+    void Promise.resolve().then(() => {
+      if (active) readHostedParty();
+    });
+    window.addEventListener("storage", readHostedParty);
+    window.addEventListener("focus", readHostedParty);
+
+    return () => {
+      active = false;
+      window.removeEventListener("storage", readHostedParty);
+      window.removeEventListener("focus", readHostedParty);
+    };
+  }, []);
 
   useEffect(() => {
     const targetDate = new Date(
@@ -59,6 +124,22 @@ export default function Home() {
     router.push(`/party/${encodeURIComponent(code)}`);
   }
 
+  function openHostDashboard(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = hostLoginCode.trim().toUpperCase();
+    const token = hostLoginToken.trim();
+
+    if (!code || !token) {
+      setHostLoginError("Enter both your party code and host token.");
+      return;
+    }
+
+    setHostLoginError("");
+    router.push(
+      `/party/${encodeURIComponent(code)}?token=${encodeURIComponent(token)}`
+    );
+  }
+
   return (
     <main className="home-page">
       <nav className="navbar">
@@ -77,7 +158,10 @@ export default function Home() {
         </a>
       </nav>
 
-      <section className="hero" id="experience">
+      <section
+        className={`hero${hostLoginOpen && !hostedParty ? " is-host-login-open" : ""}`}
+        id="experience"
+      >
         <video
           className="hero-video"
           autoPlay
@@ -116,10 +200,82 @@ export default function Home() {
               Create Your Party ↗
             </a>
 
+            {hostedParty && (
+              <Link
+                href={`/party/${encodeURIComponent(hostedParty.code)}?token=${encodeURIComponent(hostedParty.hostToken)}`}
+                className="primary-button"
+              >
+                Open Host Dashboard
+              </Link>
+            )}
+
+            {!hostedParty && (
+              <button
+                className="secondary-button"
+                type="button"
+                aria-expanded={hostLoginOpen}
+                aria-controls="host-dashboard-form"
+                onClick={() => {
+                  setHostLoginOpen((open) => !open);
+                  setHostLoginError("");
+                }}
+              >
+                {hostLoginOpen ? "Close Host Dashboard" : "Host Dashboard"}
+              </button>
+            )}
+
             <a href="#join-party" className="secondary-button">
               Join a Party →
             </a>
           </div>
+
+          {!hostedParty && (
+            <form
+              className="host-dashboard-form"
+              id="host-dashboard-form"
+              hidden={!hostLoginOpen}
+              onSubmit={openHostDashboard}
+            >
+              <label>
+                Party Code
+                <input
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  maxLength={8}
+                  onChange={(event) => {
+                    setHostLoginCode(event.target.value);
+                    setHostLoginError("");
+                  }}
+                  placeholder="Enter your party code"
+                  required
+                  value={hostLoginCode}
+                />
+              </label>
+              <label>
+                Host Token
+                <input
+                  type="password"
+                  autoComplete="off"
+                  maxLength={128}
+                  onChange={(event) => {
+                    setHostLoginToken(event.target.value);
+                    setHostLoginError("");
+                  }}
+                  placeholder="Paste your host access token"
+                  required
+                  value={hostLoginToken}
+                />
+              </label>
+              {hostLoginError && (
+                <p className="host-dashboard-error" role="alert">
+                  {hostLoginError}
+                </p>
+              )}
+              <button className="primary-button" type="submit">
+                Open Host Dashboard
+              </button>
+            </form>
+          )}
 
           <div className="countdown">
             <div className="countdown-item">

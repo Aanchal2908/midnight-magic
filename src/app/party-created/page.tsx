@@ -1,12 +1,76 @@
 
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
 function PartyCreatedContent() {
   const searchParams = useSearchParams();
   const code = searchParams.get("code");
+  const [hostToken, setHostToken] = useState<string | null>(null);
+  const [hostAccessError, setHostAccessError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    void Promise.resolve().then(() => {
+      if (!active) return;
+
+      if (!code) {
+        setHostToken(null);
+        setHostAccessError("");
+        return;
+      }
+
+      try {
+        const normalizedCode = code.trim().toUpperCase();
+        const storageKey = `mm_host_token_${normalizedCode}`;
+        let token = window.localStorage.getItem(storageKey);
+
+        if (!token) {
+          const lastHostedParty = window.localStorage.getItem(
+            "mm_last_hosted_party"
+          );
+          if (lastHostedParty) {
+            const parsed: unknown = JSON.parse(lastHostedParty);
+            if (
+              typeof parsed === "object" &&
+              parsed !== null &&
+              "code" in parsed &&
+              typeof parsed.code === "string" &&
+              "hostToken" in parsed &&
+              typeof parsed.hostToken === "string" &&
+              parsed.code.trim().toUpperCase() === normalizedCode
+            ) {
+              token = parsed.hostToken;
+            }
+          }
+        }
+
+        if (token) {
+          window.localStorage.setItem(storageKey, token);
+          window.localStorage.setItem(
+            "mm_last_hosted_party",
+            JSON.stringify({ code: normalizedCode, hostToken: token })
+          );
+        }
+
+        setHostToken(token);
+        setHostAccessError(
+          token ? "" : "Host access is unavailable in this browser."
+        );
+      } catch (error) {
+        console.error("Unable to read saved host access:", error);
+        setHostToken(null);
+        setHostAccessError("Host access is unavailable in this browser.");
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [code]);
 
   async function copyCode() {
     if (code) {
@@ -45,19 +109,6 @@ function PartyCreatedContent() {
       `https://wa.me/?text=${encodeURIComponent(message)}`,
       "_blank"
     );
-  }
-
-  function openHostDashboard() {
-    const hostUrl = sessionStorage.getItem(
-      "midnight-host-url"
-    );
-
-    if (!hostUrl) {
-      alert("Host access link not found.");
-      return;
-    }
-
-    window.location.href = hostUrl;
   }
 
   return (
@@ -117,12 +168,25 @@ function PartyCreatedContent() {
             💬 Share on WhatsApp
           </button>
 
-          <button
-            className="primary-button create-submit"
-            onClick={openHostDashboard}
-          >
-            👑 Open Host Dashboard
-          </button>
+          {hostToken && code ? (
+            <Link
+              className="primary-button create-submit"
+              href={`/party/${encodeURIComponent(code)}?token=${encodeURIComponent(hostToken)}`}
+            >
+              Go to Host Dashboard
+            </Link>
+          ) : (
+            <button
+              className="primary-button create-submit"
+              disabled
+              type="button"
+            >
+              Go to Host Dashboard
+            </button>
+          )}
+          {hostAccessError && (
+            <p className="form-error" role="alert">{hostAccessError}</p>
+          )}
 
           <a
             href="/"

@@ -17,7 +17,7 @@ interface Party {
   id: string;
   party_code: string;
   party_name: string;
-  host_name: string;
+  host_name?: string | null;
   theme: string;
   description?: string | null;
   unlock_at: string;
@@ -255,14 +255,35 @@ function LetterCard({
   );
 }
 
+function SubmissionConfirmation({
+  hostName,
+  item,
+}: {
+  hostName?: string | null;
+  item: "gift" | "letter";
+}) {
+  const name = hostName?.trim();
+
+  return (
+    <div className="guest-form-confirmation" role="status" aria-live="polite">
+      <strong>
+        {name ? `Happy New Year, ${name}! ✨` : "Happy New Year! ✨"}
+      </strong>
+      <p>Your {item} is sealed until midnight.</p>
+    </div>
+  );
+}
+
 function GuestEntry({
   party,
   code,
   now,
+  savedHostToken,
 }: {
   party: Party;
   code: string;
   now: number;
+  savedHostToken: string | null;
 }) {
   const partyTheme = getPartyTheme(party.theme);
   const storageKey = `midnight-guest-${party.party_code}`;
@@ -279,12 +300,12 @@ function GuestEntry({
   const [giftMessage, setGiftMessage] = useState("");
   const [giftPending, setGiftPending] = useState(false);
   const [giftError, setGiftError] = useState("");
-  const [giftConfirmation, setGiftConfirmation] = useState("");
+  const [giftConfirmation, setGiftConfirmation] = useState(false);
   const [letterRecipient, setLetterRecipient] = useState("");
   const [letterMessage, setLetterMessage] = useState("");
   const [letterPending, setLetterPending] = useState(false);
   const [letterError, setLetterError] = useState("");
-  const [letterConfirmation, setLetterConfirmation] = useState("");
+  const [letterConfirmation, setLetterConfirmation] = useState(false);
   const unlocked = new Date(party.unlock_at).getTime() <= now;
 
   useEffect(() => {
@@ -366,7 +387,7 @@ function GuestEntry({
     if (!session) return;
 
     setGiftError("");
-    setGiftConfirmation("");
+    setGiftConfirmation(false);
     setGiftPending(true);
 
     try {
@@ -376,7 +397,7 @@ function GuestEntry({
         giftType,
         giftMessage: giftMessage.trim(),
       });
-      setGiftConfirmation("Your gift is prepared and sealed until midnight.");
+      setGiftConfirmation(true);
       setGiftMessage("");
     } catch (error) {
       setGiftError(
@@ -392,7 +413,7 @@ function GuestEntry({
     if (!session) return;
 
     setLetterError("");
-    setLetterConfirmation("");
+    setLetterConfirmation(false);
     setLetterPending(true);
 
     try {
@@ -401,7 +422,7 @@ function GuestEntry({
         recipientName: letterRecipient.trim(),
         message: letterMessage.trim(),
       });
-      setLetterConfirmation("Your letter is tucked away until midnight.");
+      setLetterConfirmation(true);
       setLetterMessage("");
     } catch (error) {
       setLetterError(
@@ -422,6 +443,17 @@ function GuestEntry({
       </header>
       <section className="guest-entry">
         <div className="guest-entry-content">
+          {savedHostToken && (
+            <aside className="guest-owner-access">
+              <span>Hosting this celebration?</span>
+              <Link
+                className="party-button party-button-primary"
+                href={`/party/${encodeURIComponent(code.toUpperCase())}?token=${encodeURIComponent(savedHostToken)}`}
+              >
+                Open Host Dashboard
+              </Link>
+            </aside>
+          )}
           <div className="guest-entry-vibe">
             <span className="party-kicker">YOU’RE INVITED</span>
             <span className="theme-badge guest-theme-badge">{partyTheme.label}</span>
@@ -540,7 +572,7 @@ function GuestEntry({
                     </label>
                     {giftError && <p className="guest-form-error" role="alert">{giftError}</p>}
                     {giftConfirmation && (
-                      <p className="guest-form-success" role="status">{giftConfirmation}</p>
+                      <SubmissionConfirmation hostName={party.host_name} item="gift" />
                     )}
                     <button
                       className="party-button party-button-primary guest-submit"
@@ -590,7 +622,7 @@ function GuestEntry({
                     </label>
                     {letterError && <p className="guest-form-error" role="alert">{letterError}</p>}
                     {letterConfirmation && (
-                      <p className="guest-form-success" role="status">{letterConfirmation}</p>
+                      <SubmissionConfirmation hostName={party.host_name} item="letter" />
                     )}
                     <button
                       className="party-button party-button-primary guest-submit"
@@ -647,7 +679,7 @@ function GuestEntry({
 function PartyPageContent() {
   const { code } = useParams<{ code: string }>();
   const searchParams = useSearchParams();
-  const host = searchParams.get("host");
+  const host = searchParams.get("token") || searchParams.get("host");
 
   return (
     <PartyDashboard
@@ -664,6 +696,7 @@ function PartyDashboard({ code, host }: { code: string; host: string | null }) {
   const [error, setError] = useState("");
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [savedHostToken, setSavedHostToken] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<Section>("guests");
   const [selectedReveal, setSelectedReveal] = useState<RevealState | null>(null);
   const [shareNotice, setShareNotice] = useState("");
@@ -671,13 +704,64 @@ function PartyDashboard({ code, host }: { code: string; host: string | null }) {
   const unlockRefreshStarted = useRef(false);
   const revealDialog = useRef<HTMLDialogElement>(null);
 
+  useEffect(() => {
+    let active = true;
+
+    void Promise.resolve().then(() => {
+      if (!active) return;
+
+      try {
+        const normalizedCode = code.toUpperCase();
+        const storageKey = `mm_host_token_${normalizedCode}`;
+        let token = window.localStorage.getItem(storageKey);
+
+        if (!token) {
+          const lastHostedParty = window.localStorage.getItem(
+            "mm_last_hosted_party"
+          );
+          if (lastHostedParty) {
+            const parsed: unknown = JSON.parse(lastHostedParty);
+            if (
+              typeof parsed === "object" &&
+              parsed !== null &&
+              "code" in parsed &&
+              typeof parsed.code === "string" &&
+              "hostToken" in parsed &&
+              typeof parsed.hostToken === "string" &&
+              parsed.code.trim().toUpperCase() === normalizedCode
+            ) {
+              token = parsed.hostToken;
+              window.localStorage.setItem(storageKey, token);
+            }
+          }
+        }
+
+        setSavedHostToken(token);
+      } catch (storageError) {
+        console.error("Unable to read saved host access:", storageError);
+        setSavedHostToken(null);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [code]);
+
   const loadParty = useCallback(
     async (signal?: AbortSignal) => {
       try {
-        const response = await fetch(
+        let response = await fetch(
           `/api/parties/${encodeURIComponent(code)}?host=${encodeURIComponent(host || "")}`,
           { signal, cache: "no-store" }
         );
+
+        if (response.status === 403 && host) {
+          response = await fetch(
+            `/api/parties/${encodeURIComponent(code)}`,
+            { signal, cache: "no-store" }
+          );
+        }
 
         if (response.status === 404) {
           setErrorStatus(404);
@@ -803,7 +887,14 @@ function PartyDashboard({ code, host }: { code: string; host: string | null }) {
   const partyTheme = getPartyTheme(party.theme);
 
   if (!isHost) {
-    return <GuestEntry party={party} code={code} now={now} />;
+    return (
+      <GuestEntry
+        party={party}
+        code={code}
+        now={now}
+        savedHostToken={savedHostToken}
+      />
+    );
   }
 
   const sections: Record<Section, { label: string; items: PartyItem[]; count: number }> = {

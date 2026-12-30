@@ -60,29 +60,64 @@ export default function CreateParty() {
         throw new Error(result.error || "Party creation failed.");
       }
 
-      if (
-        !result.party ||
-        !result.hostAccessUrl ||
-        !result.inviteUrl
-      ) {
-        throw new Error("Party response data is incomplete.");
+      const responseCode =
+        typeof result.code === "string"
+          ? result.code
+          : result.party?.party_code;
+      const code =
+        typeof responseCode === "string" ? responseCode.trim().toUpperCase() : "";
+      const responseHostToken =
+        typeof result.hostToken === "string" ? result.hostToken : "";
+      const hostUrl =
+        typeof result.hostAccessUrl === "string"
+          ? result.hostAccessUrl
+          : "";
+      let hostToken = responseHostToken;
+      if (!hostToken && hostUrl) {
+        const hostUrlParams = new URL(
+          hostUrl,
+          window.location.origin
+        ).searchParams;
+        hostToken =
+          hostUrlParams.get("host") || hostUrlParams.get("token") || "";
       }
+
+      if (!code || !hostToken) {
+        throw new Error("Party response is missing host access details.");
+      }
+
+      const inviteUrl =
+        typeof result.inviteUrl === "string"
+          ? result.inviteUrl
+          : `${window.location.origin}/party/${encodeURIComponent(code)}`;
+      const hostAccessUrl =
+        hostUrl ||
+        `${window.location.origin}/party/${encodeURIComponent(code)}?host=${encodeURIComponent(hostToken)}`;
+
+      localStorage.setItem(
+        `mm_host_token_${code}`,
+        hostToken
+      );
+      localStorage.setItem(
+        "mm_last_hosted_party",
+        JSON.stringify({ code, hostToken })
+      );
 
       // Save private host access link
       sessionStorage.setItem(
         "midnight-host-url",
-        result.hostAccessUrl
+        hostAccessUrl
       );
 
       // Save guest invitation link
       sessionStorage.setItem(
         "midnight-invite-url",
-        result.inviteUrl
+        inviteUrl
       );
 
       // Redirect to success page
       router.push(
-        `/party-created?code=${result.party.party_code}`
+        `/party-created?code=${encodeURIComponent(code)}`
       );
 
     } catch (err) {
